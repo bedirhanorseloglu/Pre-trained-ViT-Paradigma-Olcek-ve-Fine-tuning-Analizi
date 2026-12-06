@@ -1,0 +1,70 @@
+{
+  "vit_sup": {
+    "lora": {
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "lora_rank": 4
+    },
+    "linear": {
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    },
+    "full": {
+      "lr": 5e-05,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    }
+  },
+  "vit_dinov2": {
+    "lora": {
+      "lr": 0.0005,
+      "weight_decay": 0.01,
+      "lora_rank": 8
+    },
+    "linear": {
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    },
+    "full": {
+      "lr": 1e-05,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    }
+  },
+  "vit_clip": {
+    "lora": {
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "lora_rank": 8
+    },
+    "linear": {
+      "lr": 0.005,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    },
+    "full": {
+      "lr": 1e-05,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    }
+  },
+  "convnext": {
+    "lora": {
+      "lr": 0.001,
+      "weight_decay": 0.0,
+      "lora_rank": 16
+    },
+    "linear": {
+      "lr": 0.005,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    },
+    "full": {
+      "lr": 0.0001,
+      "weight_decay": 0.01,
+      "lora_rank": 0
+    }
+  }
+}

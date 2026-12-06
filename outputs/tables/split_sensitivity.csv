@@ -1,0 +1,13 @@
+model_key,model_label,strategy,fraction,val_ratio,split_label,val_acc,test_acc,test_f1,test_ece
+vit_sup,ViT-B/16 (Supervised),lora,1.0,0.2,80/20,95.788043,93.485963,93.431499,0.055165
+vit_dinov2,DINOv2 ViT-B/14 (SSL),lora,1.0,0.2,80/20,97.282609,95.502862,95.450939,0.080993
+vit_clip,CLIP ViT-B/16 (Multimodal),lora,1.0,0.2,80/20,94.157609,93.894794,93.828159,0.062571
+convnext,ConvNeXt-Tiny (CNN),lora,1.0,0.2,80/20,96.059783,93.21341,93.163007,0.065869
+vit_sup,ViT-B/16 (Supervised),lora,1.0,0.25,75/25,95.108696,93.731262,93.665848,0.059193
+vit_sup,ViT-B/16 (Supervised),lora,1.0,0.3,70/30,95.471014,93.731262,93.683588,0.058605
+vit_dinov2,DINOv2 ViT-B/14 (SSL),lora,1.0,0.25,75/25,96.73913,95.094031,95.035529,0.072365
+vit_dinov2,DINOv2 ViT-B/14 (SSL),lora,1.0,0.3,70/30,96.557971,95.094031,95.026343,0.073652
+vit_clip,CLIP ViT-B/16 (Multimodal),lora,1.0,0.25,75/25,94.456522,93.56773,93.527257,0.058992
+vit_clip,CLIP ViT-B/16 (Multimodal),lora,1.0,0.3,70/30,93.84058,93.21341,93.125417,0.062857
+convnext,ConvNeXt-Tiny (CNN),lora,1.0,0.25,75/25,95.652174,94.031071,93.93775,0.060803
+convnext,ConvNeXt-Tiny (CNN),lora,1.0,0.3,70/30,96.014493,94.058327,93.971455,0.065337

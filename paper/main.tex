@@ -1,0 +1,328 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\else
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+\fi
+\usepackage[turkish]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{placeins}
+\usepackage{stfloats}
+\usepackage{hyperref}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\raggedbottom
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!70!black,
+  citecolor=blue!70!black,
+  urlcolor=blue!70!black
+}
+
+\begin{document}
+\shorthandoff{=}
+
+\title{Pre-trained Vision Transformer Modellerinde Paradigma/Ölçek ve Fine-tuning Stratejisinin Doğruluk, Kalibrasyon ve Bozulma Dayanıklılığına Etkisi\\[0.4em]
+{\large\textit{Impact of Pre-training Regime and Fine-tuning Strategy on Accuracy, Calibration, and Corruption Robustness in Vision Transformers}}}
+
+\author{
+\IEEEauthorblockN{Bedirhan Örseloğlu}
+\IEEEauthorblockA{Yapay Zeka ve Veri Mühendisliği Anabilim Dalı, Fen Bilimleri Enstitüsü\\
+Karadeniz Teknik Üniversitesi, Trabzon, Türkiye\\
+orseloglubedirhan@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Vision Transformer (ViT) mimarileri bilgisayarlı görüde standart hale gelmiştir ancak pratikte başarımı yalnızca mimari değil, kullanılan pre-trained modelin eğitim rejimi (paradigma ve veri ölçeği) ile hedef göreve uyarlama stratejisi belirler. Bu çalışmada aynı ViT-Base backbone yapısını paylaşan üç yaygın açık ağırlıklı model (ImageNet-1k Supervised ViT-B/16, LVD-142M Self-Supervised DINOv2 ViT-B/14 ve WIT-400M Multimodal CLIP ViT-B/16) ile eş çıkarım gecikmesi bandındaki modern bir CNN modeli (ConvNeXt-Tiny) aynı deney protokolünde karşılaştırılmıştır. Oxford-IIIT Pet (37 sınıf) veri kümesinde iki aşamalı doğrulama aramasıyla hiperparametreler seçilmiş, ardından Linear Probing, LoRA ve Full Fine-Tuning stratejileri üç veri oranında (\%10, \%25 ve \%100) sınanmıştır. Değerlendirme Top-1 Accuracy, Macro-F1, Expected Calibration Error (ECE), dört sentetik görüntü bozulması (Gaussian Noise, Gaussian Blur, Low Contrast ve Patch Occlusion), 80/20--75/25--70/30 split duyarlılığı, 5-fold/10-fold Stratified Cross-Validation ve niteliksel hata analizini kapsamaktadır. Bulgular \%10 veride Full Fine-Tuning stratejisinin tüm modellerde belirgin biçimde düştüğünü ve aşırı özgüvenli hata ürettiğini (ConvNeXt Full \%62,41, ECE 0,5675), buna karşın DINOv2 Linear (\%91,63, ECE 0,0974) ve LoRA (\%90,35) yöntemlerinin yüksek genelleme sağladığını göstermektedir. Tam veride (\%100) LoRA, parametrelerin yalnızca \%0,29--\%0,55'ini güncelleyerek ViT-Sup (+1,12 puan) ve CLIP (+0,62 puan) modellerinde Full Fine-Tuning üzerine çıkmış, DINOv2 modelinde ise eşdeğer tepe doğruluk (\%95,50 vs. \%95,26) sağlamıştır. Sentetik bozulmalar altında Full Fine-Tuning, LoRA'ya kıyasla dört modelin tamamında ortalama doğruluğu (mCA) 1,0--4,0 puan (Linear Probing'e kıyasla DINOv2 ve ConvNeXt'te 4,9--5,9 puan) düşürürken Multimodal CLIP LoRA 0,0844 ECE ile en güvenilir kalibrasyonu korumuştur. Nadeau--Bengio varyans düzeltmeli ve Holm--Bonferroni çoklu test düzeltmeli t-testleri, 5-fold Cross-Validation analizinde DINOv2 üstünlüğünün tüm referans modellere karşı istatistiksel olarak anlamlı olduğunu ($p_{\text{NB-Holm}} \le 0{,}0408$) doğrulamıştır.
+\end{abstract}
+
+\renewcommand{\IEEEkeywordsname}{Anahtar Kelimeler}
+\begin{IEEEkeywords}
+Vision Transformer, DINOv2, CLIP, ConvNeXt, LoRA, kalibrasyon, ECE, bozulma dayanıklılığı, Cross-Validation.
+\end{IEEEkeywords}
+
+\vspace{0.4em}
+\noindent\textbf{\textit{Abstract}---Practical Vision Transformer (ViT) performance depends not only on architecture, but on the pre-training regime (paradigm and dataset scale) and the downstream fine-tuning strategy. We benchmark three widely used ViT-Base backbones---ImageNet-1k Supervised ViT-B/16, LVD-142M Self-Supervised DINOv2 ViT-B/14, and WIT-400M Multimodal CLIP ViT-B/16---alongside a latency-matched CNN baseline (ConvNeXt-Tiny) on the 37-class Oxford-IIIT Pet dataset. Using a leakage-free two-stage validation search, we evaluate Linear Probing, LoRA, and Full Fine-Tuning across 10\%, 25\%, and 100\% training data regimes, measuring Top-1 accuracy, Macro-F1, Expected Calibration Error (ECE), robustness across four synthetic corruptions, split-ratio stability (80/20, 75/25, 70/30), 5-fold vs. 10-fold stratified cross-validation, and confusion patterns. In the 10\% regime, Full Fine-Tuning suffers severe accuracy and calibration collapse across all models (e.g., ConvNeXt Full 62.41\%, 0.5675 ECE), whereas DINOv2 Linear (91.63\%, 0.0974 ECE) and LoRA (90.35\%) generalize reliably. At 100\% data, updating only 0.29\%--0.55\% of parameters via LoRA improves over Full Fine-Tuning on ViT-Sup (+1.12 points) and CLIP (+0.62 points) while matching peak accuracy on DINOv2 (95.50\% vs. 95.26\%). Under corruptions, Full Fine-Tuning reduces mean corruption accuracy (mCA) by 1.0--4.0 points relative to LoRA across all four backbones (and by 4.9--5.9 points relative to Linear Probing on DINOv2 and ConvNeXt), whereas Multimodal CLIP LoRA achieves the lowest corruption ECE (0.0844). Nadeau--Bengio and Holm--Bonferroni corrected paired t-tests confirm that DINOv2 significantly outperforms all baselines in 5-fold CV ($p_{\text{NB-Holm}} \le 0.0408$).}
+
+\renewcommand{\IEEEkeywordsname}{Index Terms}
+\begin{IEEEkeywords}
+Vision Transformer, DINOv2, CLIP, ConvNeXt, LoRA, calibration, ECE, corruption robustness, cross-validation.
+\end{IEEEkeywords}
+
+\section{Giriş}
+Doğal dil işlemede standart hale gelen Transformer mimarisi \cite{vaswani2017attention}, Dosovitskiy ve arkadaşlarının \cite{dosovitskiy2021vit} görüntüleri sabit boyutlu Patch Embedding dizilerine dönüştürüp doğrudan bir Transformer Encoder bloğuna veren Vision Transformer (ViT) çalışmasıyla bilgisayarlı görüde köklü bir dönüşüm başlatmıştır. Evrişimli sinir ağları (CNN) locality ve translation equivariance gibi güçlü Inductive Bias özelliklerine sahipken, saf ViT mimarisi bu varsayımlardan yoksundur ve token'lar arası uzamsal ilişkileri Self-Attention mekanizmasıyla doğrudan veriden öğrenir \cite{dosovitskiy2021vit}.
+
+İlk dönem çalışmalar ağırlıklı olarak CNN backbone modelleri ile Vision Transformer mimarilerinin doğrudan doğruluk ve bozulma dayanıklılığı karşılaştırmasına odaklanmıştır \cite{touvron2021deit, liu2021swin, liu2022convnext, bhojanapalli2021understanding, naseer2021intriguing}. Güncel uygulamalarda ise araştırmacıların sahada kullandığı hazır açık ağırlıklı modeller hem pre-training paradigması hem de ön eğitim veri ölçeği bakımından ayrışmaktadır: ImageNet-1k (1,3M görüntü) üzerinde Supervised ViT, LVD-142M üzerinde Self-Supervised DINOv2 \cite{oquab2024dinov2} ve WIT-400M görüntü-metin çifti üzerinde Multimodal CLIP \cite{radford2021clip}. Bu hazır modeller sınırlı etiketli yeni bir göreve uyarlanırken Linear Probing, parametre verimli uyarlama yöntemleri (LoRA, VPT) \cite{hu2022lora, jia2022vpt} veya Full Fine-Tuning stratejilerinden hangisinin seçileceği; yalnızca temiz doğruluğu değil, özellik bozulmasını (feature distortion) \cite{kumar2022finetuning} ve güven kalibrasyonunu \cite{guo2017calibration} da doğrudan belirler.
+
+Gerçek dünya sistemlerinde yanlış tahminlerde yüksek olasılıkla aşırı özgüvenli (overconfident) karar veren \cite{guo2017calibration} veya gürültü, bulanıklık ve Patch Occlusion altında başarımı çöken bir model sahada kullanılamaz \cite{hendrycks2019corruptions, wang2024robustness}. Bu çalışmanın temel katkıları şunlardır:
+\begin{enumerate}
+    \item Aynı ViT-Base backbone yapısındaki üç yaygın pre-trained model (Supervised, DINOv2, Multimodal CLIP) ile eş çıkarım gecikmeli modern CNN referansı (ConvNeXt-Tiny) tek bir veri sızıntısız protokolde kıyaslanmıştır.
+    \item Doğrulama kümesinde iki adımlı hiperparametre seçimi yürütülmüş; 80/20, 75/25 ve 70/30 split oranları ile Nadeau--Bengio \cite{nadeau2003inference} ve Holm--Bonferroni \cite{holm1979simple} düzeltmeli 5-fold/10-fold Stratified Cross-Validation üzerinden istatistiksel kararlılık incelenmiştir.
+    \item Üç veri rejiminde (\%10, \%25, \%100) Top-1 Accuracy, Macro-F1, Expected Calibration Error (ECE), dört sentetik bozulma altında dayanıklılık, VRAM/gecikme verimliliği ve niteliksel sınıf karışıklıkları birlikte analiz edilmiştir.
+\end{enumerate}
+
+\section{İlgili Çalışmalar}
+\subsection{CNN, Vision Transformer ve Bozulma Dayanıklılığı}
+Dosovitskiy ve ark. \cite{dosovitskiy2021vit}, orta ölçekli veride sıfırdan eğitildiğinde ViT'in ResNet gerisinde kaldığını ancak büyük ölçekli pre-training işleminin Inductive Bias eksikliğini telafi ettiğini göstermiştir. Touvron ve ark. \cite{touvron2021deit} knowledge distillation ile DeiT mimarisini, Liu ve ark. \cite{liu2021swin} shifted window Self-Attention ile Swin Transformer yapısını, Liu ve ark. \cite{liu2022convnext} ise $7\times7$ depthwise kernel ve inverted bottleneck ile modernize edilmiş ConvNeXt ailesini önermiştir. Bhojanapalli ve ark. \cite{bhojanapalli2021understanding} ile Naseer ve ark. \cite{naseer2021intriguing}, ViT mimarilerinin düşük frekanslı global şekil bilgisine yönelerek doğal bozulmalara ve yama kayıplarına karşı CNN'lerden farklı bir dayanıklılık profili sergilediğini göstermiştir.
+
+\subsection{Pre-training Rejimleri, PEFT ve Özellik Bozulması}
+Radford ve ark. \cite{radford2021clip} 400M görüntü-metin çiftiyle eğitilen CLIP modelinin yüksek anlamsal genelleme sunduğunu, Oquab ve ark. \cite{oquab2024dinov2} ise 142M görüntüde etiketsiz eğitilen DINOv2 modelinin detaylı yerel özellikleri koruduğunu göstermiştir. Kumar ve ark. \cite{kumar2022finetuning}, büyük pre-trained modellerde Full Fine-Tuning yapmanın hedef görevde doğruluğu artırsa bile ön eğitim özelliklerini bozarak (feature distortion) dağılım dışı (OOD) başarımı Linear Probing gerisine düşürebileceğini kuramsal ve deneysel olarak kanıtlamıştır. Hu ve ark. \cite{hu2022lora} tarafından önerilen LoRA, Jia ve ark. \cite{jia2022vpt} tarafından sunulan Visual Prompt Tuning (VPT) ve görsel-dil modellerine uyarlanan CLIP-LoRA \cite{zanella2024cliplora}, parametrelerin küçük bir alt kümesini güncelleyerek bu bozulmayı sınırlamayı hedefler.
+
+\subsection{Güven Kalibrasyonu ve İstatistiksel Değerlendirme}
+Guo ve ark. \cite{guo2017calibration} modern ağların aşırı özgüven sorununu ECE ölçütüyle tanımlamış, Müller ve ark. \cite{muller2019labelsmoothing} Label Smoothing tekniğinin kalibrasyonu iyileştirdiğini göstermiştir. Güncel çalışmalar \cite{wang2024robustness, oh2024calibrated} bozulma altında doğruluk ve kalibrasyonun birlikte raporlanmasını önermektedir. Ayrıca Nadeau ve Bengio \cite{nadeau2003inference}, Cross-Validation katlarının örtüşen eğitim kümeleri nedeniyle standart eşleştirilmiş t-testinin Tip-I hatayı şişirdiğini ve varyans düzeltmesi gerektiğini göstermiştir.
+
+\section{Yöntem ve Deney Protokolü}
+
+\subsection{Karşılaştırılan Backbone Modelleri}
+Beş aşamalı deney akışı Şekil~\ref{fig:pipeline} üzerinde özetlenmiştir. Mimari farklılığı sabitlemek amacıyla üç ViT modelinin tamamı ViT-Base ($\approx$86M parametre) yapısından seçilmiş, CNN referansı olarak 8~GB VRAM sınırında Full Fine-Tuning olanağı veren ve ViT-Base modelleriyle eş çıkarım gecikmesi bandında (6,5--8,3~ms) çalışan ConvNeXt-Tiny ($\approx$28,9M) eklenmiştir. Pratik kullanımdaki resmi ağırlıklar kullanıldığından ViT modelleri hem pre-training paradigması hem de ön eğitim veri ölçeği açısından farklılaşmaktadır:
+\begin{itemize}\raggedright
+    \item \textbf{ViT-B/16 (Supervised):} ImageNet-1k (1,3M görüntü) etiketli pre-training (\texttt{vit\_base\_patch16\_224.augreg\_in1k}).
+    \item \textbf{DINOv2 ViT-B/14 (SSL):} LVD-142M etiketsiz Self-Supervised pre-training (\texttt{vit\_base\_patch14\_dinov2.lvd142m}). Ortak $224\times224$ girdi için Positional Encoding vektörlerine 2D interpolasyon uygulanmıştır.
+    \item \textbf{CLIP ViT-B/16 (Multimodal):} WIT-400M görüntü-metin contrastive pre-training (\texttt{vit\_base\_patch16\_clip\_224.openai}).
+    \item \textbf{ConvNeXt-Tiny (CNN):} ImageNet-1k (1,3M) Supervised modern CNN (\texttt{convnext\_tiny.fb\_in1k}).
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+    node distance=0.36cm,
+    box/.style={rectangle, draw=black!75, rounded corners=2pt, fill=blue!4, minimum width=8.2cm, minimum height=0.62cm, align=center, font=\scriptsize},
+    evalbox/.style={rectangle, draw=black!75, rounded corners=2pt, fill=green!6, minimum width=8.2cm, minimum height=0.66cm, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=1.8mm]}, thick, draw=black!70}
+]
+\node[box] (n1) {\textbf{1. Pre-trained Backbone Modelleri ($224\times224$)}\\[-1pt] ViT-B/16 (IN-1k) $\mid$ DINOv2 (LVD-142M) $\mid$ CLIP (WIT-400M) $\mid$ ConvNeXt-Tiny};
+\node[box, below=of n1] (n2) {\textbf{2. Veri Sızıntısız Split Yapısı (Oxford-IIIT Pet, 37 Sınıf)}\\[-1pt] Train/Val (80/20, 75/25, 70/30 ve 5/10-Fold CV) $\mid$ Test (3.669 görüntü)};
+\node[box, below=of n2] (n3) {\textbf{3. Hiperparametre Seçimi (Yalnızca Validation Kümesi)}\\[-1pt] Öğrenme Oranı ($lr$), Ağırlık Azaltma ($wd$) ve LoRA Rank ($r$) Seçimi};
+\node[box, below=of n3] (n4) {\textbf{4. Fine-tuning Stratejileri ve Veri Rejimleri}\\[-1pt] Linear Probing, LoRA ve Full Fine-Tuning (\%10, \%25 ve \%100 Train Verisi)};
+\node[evalbox, below=of n4] (n5) {\textbf{5. Test Kümesi Değerlendirmesi}\\[-1pt] Accuracy, Macro-F1, ECE, Bozulma Dayanıklılığı, VRAM/Latency ve Hata Analizi};
+
+\draw[arr] (n1) -- (n2);
+\draw[arr] (n2) -- (n3);
+\draw[arr] (n3) -- (n4);
+\draw[arr] (n4) -- (n5);
+\end{tikzpicture}
+\caption{Çalışmada uygulanan beş aşamalı veri sızıntısız deney ve değerlendirme akış şeması.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Fine-tuning Stratejileri ve LoRA Ağırlık Birleştirme}
+Üç uyarlama stratejisi kıyaslanmıştır: (1) \textit{Linear Probing} yönteminde tüm backbone ağırlıkları dondurulur ve yalnızca 37 sınıflı Linear katman eğitilir. (2) \textit{Full Fine-Tuning} yönteminde tüm ağırlıklar güncellenir. (3) \textit{LoRA} \cite{hu2022lora} yönteminde hedef Linear katmanın $W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ ağırlığı sabit tutulur ve düşük ranklı iki matris eklenir:
+\begin{equation}
+h = W_0 x + \frac{\alpha}{r} B A x, \quad A \in \mathbb{R}^{r \times d_{\text{in}}}, \; B \in \mathbb{R}^{d_{\text{out}} \times r}
+\label{eq:lora}
+\end{equation}
+Burada $\alpha = 2r$ alınmıştır. Eğitimin ilk adımında orijinal pre-trained ağırlıkları ($W_0$) bozmamak amacıyla $A$ matrisi giriş boyutuna göre ölçeklenmiş küçük rastgele değerlerle (Kaiming Uniform), $B$ matrisi ise sıfırlarla başlatılır; böylece başlangıçta eklenen $\frac{\alpha}{r}BA$ terimi sıfır olur. LoRA modülleri ViT'te Multi-Head Self-Attention projeksiyonlarına (\texttt{qkv}, \texttt{proj}), ConvNeXt'te blok içi Linear/MLP katmanlarına (\texttt{fc1}, \texttt{fc2}) uygulanmıştır. Eğitim tamamlandığında $W = W_0 + \frac{\alpha}{r}BA$ ağırlık birleştirmesi (weight merging) yapılabildiğinden çıkarım aşamasında LoRA ek gecikme oluşturmaz ve üç strateji aynı backbone gecikmesini paylaşır \cite{hu2022lora}.
+
+\subsection{Veri Kümesi, Düzenlileştirme ve Değerlendirme Metrikleri}
+Oxford-IIIT Pet \cite{parkhi2012pets} eğitim havuzu (3.680 görüntü) kısa kenarı 256 piksel olacak şekilde belleğe alınmış ve sınıf dengesi korunarak \%80 Train (2.944) / \%20 Validation (736) olarak ayrılmıştır. Test kümesi (3.669 görüntü) model seçimi boyunca kullanılmamıştır. Az verili rejimler için eğitim havuzundan sınıf dengeli \%10 (294) ve \%25 (736) alt kümeleri üretilmiştir. Eğitimlerde Label Smoothing ($\epsilon = 0{,}05$) \cite{muller2019labelsmoothing}, veri artırma (\texttt{RandomResizedCrop(224)}, \texttt{RandomHorizontalFlip}, \texttt{ColorJitter}), AdamW, gradyan kırpma ($\|\nabla\|_2 \le 1{,}0$) ve doğrulama doğruluğuna dayalı en iyi ağırlık seçimi (\texttt{patience=3} kontrolüyle, 8 epoch'luk kısa eğitimlerde ortalama durma 7,8 epoch olduğundan mekanizma fiilen best-checkpoint seçimi olarak çalışmıştır) kullanılmıştır. Tüm deneyler RTX 5060 (8~GB VRAM) üzerinde \texttt{bfloat16}, \texttt{batch\_size=32} ve \texttt{seed=42} ile yürütülmüştür.
+
+Kalibrasyon hatası $M = 15$ güven aralığı (bin) üzerinden hesaplanmıştır \cite{guo2017calibration}:
+\begin{equation}
+\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \left| \text{acc}(B_m) - \text{conf}(B_m) \right|
+\label{eq:ece}
+\end{equation}
+Modellerin bozuk görüntülere dayanıklılığını ölçmek amacıyla \%100 veride eğitilen tüm modeller, test kümesi üzerinde dört farklı yapay görüntü bozulmasıyla sınanmıştır: (1) görüntüye rastgele karıncalanma ekleyen \textit{Gaussian Noise} ($\sigma = 0{,}08, 0{,}16, 0{,}26$), (2) odak kaybı ve bulanıklık oluşturan \textit{Gaussian Blur} ($5\times5, 9\times9, 15\times15$ filtre), (3) parlaklık farkını azaltarak görüntüyü soluklaştıran \textit{Low Contrast} ($0{,}55, 0{,}35, 0{,}20$ çarpanı) ve (4) görüntünün tam ortasını siyah bir kareyle kapatan \textit{Patch Occlusion} (\%20, \%35 ve \%50 alan). Her bozulma hafif, orta ve ağır olmak üzere 3 şiddet düzeyinde (toplam 12 test durumu) uygulanmış, adil karşılaştırma için her test görüntüsüne tüm modellerde aynı bozulma örüntüsü verilmiştir. Çapraz doğrulama karşılaştırmalarında örtüşen eğitim kümeleri yanlılığını gidermek için Nadeau--Bengio düzeltmeli t-istatistiği \cite{nadeau2003inference} ve Holm--Bonferroni düzeltmesi \cite{holm1979simple} birlikte uygulanmıştır:
+\begin{equation}
+t_{\text{NB}} = \frac{\bar{d}}{\sqrt{\left(\frac{1}{K} + \frac{1}{K-1}\right) s_d^2}}, \quad \text{df} = K - 1
+\label{eq:nb}
+\end{equation}
+
+\section{Deneysel Sonuçlar ve Analiz}
+
+\subsection{İki Aşamalı Hiperparametre Duyarlılık Analizi}
+Tüm hiperparametre kombinasyonlarını aynı anda denemenin yüksek hesaplama maliyeti nedeniyle, yalnızca doğrulama kümesinde (\%50 eğitim verisi, 4 epoch) iki adımlı bir hiperparametre araması yürütülmüştür. İlk adımda LoRA rankı $r=8$ sabit tutularak 4 öğrenme oranı ($lr$) ve 3 ağırlık azaltma ($wd$) değeri karşılaştırılmıştır (48 eğitim denemesi). İkinci adımda $wd=10^{-2}$ sabit tutularak LoRA için $r \in \{4, 8, 16\}$ rank değerleri (24 deneme) ile Linear Probing ve Full Fine-Tuning stratejilerinin öğrenme oranları (24 deneme) belirlenmiştir. Son adımda, ilk aramadan seçilen en iyi $(lr, wd)$ ikilisi ile ikinci aramadan seçilen en iyi $r$ değeri bir araya getirilip doğrulama kümesinde yeniden eğitilerek seçilen ayarların başarımı teyit edilmiştir (toplam 98 eğitim denemesi).
+
+Şekil~\ref{fig:gs}, dört modelin $(lr \times wd)$ doğrulama ısı haritalarını göstermektedir. Yatay eksen öğrenme oranını, dikey eksen ağırlık azaltma katsayısını, renk koyuluğu ve hücre içindeki sayılar ise doğrulama doğruluğunu (\%) ifade etmektedir. Tüm modellerde $lr = 10^{-5}$ değerinde öğrenmenin yetersiz kaldığı (DINOv2 \%10,6, ViT-Sup \%6,4, CLIP \%4,9), buna karşın $lr \in \{5\times10^{-4}, 10^{-3}\}$ bandında \%93--\%96 aralığına ulaşıldığı görülmektedir.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_grid_search_heatmaps.pdf}
+\caption{Dört modelin LoRA ($r=8$) stratejisinde öğrenme oranı ($lr$, yatay eksen) ve ağırlık azaltma ($wd$, dikey eksen) kombinasyonlarına göre doğrulama doğruluğu (\%) ısı haritaları.}
+\label{fig:gs}
+\end{figure}
+
+Şekil~\ref{fig:rank} üzerindeki $2\times2$ paneller LoRA rank duyarlılığını göstermektedir. Yatay eksende $r \in \{4, 8, 16\}$, dikey eksende doğrulama doğruluğu (\%) yer almaktadır. ViT-Sup en yüksek başarımı en küçük kapasite olan $r=4$ ile verirken (doğrulama \%95,11), DINOv2 ve CLIP $r=8$ değerinde tepe noktasına ulaşmış, ConvNeXt ise $r=16$ rankında en yüksek doğrulama skorunu (\%94,97) üretmiştir. Doğrulama taramasıyla seçilen optimal hiperparametreler hemen aşağıda Tablo~\ref{tab:hparams} içinde verilmiştir.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_lora_rank_sensitivity.pdf}
+\caption{LoRA rankı ($r \in \{4, 8, 16\}$, yatay eksen) ve iki farklı öğrenme oranının ($5\times10^{-4}$ mavi, $10^{-3}$ turuncu) doğrulama doğruluğuna (\%, dikey eksen) etkisi.}
+\label{fig:rank}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Doğrulama Kümesinde Belirlenen Optimal Hiperparametreler}
+\label{tab:hparams}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Model} & \textbf{LoRA ($lr / wd / r$)} & \textbf{Linear ($lr$)} & \textbf{Full ($lr$)} \\
+\midrule
+ViT-B/16 (Sup.) & $5\times10^{-4}$ / $10^{-3}$ / $4$ & $1\times10^{-3}$ & $5\times10^{-5}$ \\
+DINOv2 (SSL)    & $5\times10^{-4}$ / $10^{-2}$ / $8$ & $1\times10^{-3}$ & $1\times10^{-5}$ \\
+CLIP (Multim.)  & $1\times10^{-3}$ / $10^{-2}$ / $8$ & $5\times10^{-3}$ & $1\times10^{-5}$ \\
+ConvNeXt-Tiny   & $1\times10^{-3}$ / $0{,}0$ / $16$  & $5\times10^{-3}$ & $1\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Veri Verimliliği ve Fine-tuning Stratejileri (\%10, \%25, \%100)}
+Optimal hiperparametrelerle test kümesinde elde edilen üç veri rejiminin tamamı Şekil~\ref{fig:dataeff} ve Tablo~\ref{tab:main} içinde sunulmuştur:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_data_efficiency.pdf}
+\caption{Üç uyarlama stratejisinde (sol: Linear Probing, orta: LoRA, sağ: Full Fine-Tuning) eğitim verisi oranı (\%10, \%25, \%100, yatay eksen) artarken dört modelin test Top-1 doğruluğu (\%, dikey eksen) eğrileri.}
+\label{fig:dataeff}
+\end{figure}
+
+\begin{table*}[!t]
+\centering
+\caption{Test Kümesi Karşılaştırma Tablosu (\%10, \%25 ve \%100 Veri Rejimleri, Bozulma Ortalaması mCA, Kalibrasyon ECE ve Tepe VRAM [MB]. Model Adı Yanındaki Parantez İçi Değerler Birleştirilmiş Backbone Medyan Gecikmesidir [ms])}
+\label{tab:main}
+\footnotesize
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}llccccccccccc@{}}
+\toprule
+\textbf{Model (ms)} & \textbf{Strateji} & \textbf{Eğit. (\%)} & \textbf{\%10 Acc} & \textbf{\%10 ECE} & \textbf{\%25 Acc} & \textbf{\%25 ECE} & \textbf{\%100 Acc} & \textbf{\%100 F1} & \textbf{\%100 ECE} & \textbf{mCA (\%)} & \textbf{Boz. ECE} & \textbf{VRAM} \\
+\midrule
+\multirow{3}{*}{ViT-Sup (7,39)}
+  & Linear & 0,03 & 84,63 & \textbf{0,0959} & 88,53 & 0,0926 & 91,99 & 91,94 & 0,0805 & 82,82 & 0,1141 & 697 \\
+  & LoRA   & 0,29 & 87,11 & 0,1834 & 91,93 & 0,0856 & 93,49 & 93,43 & 0,0552 & 85,47 & 0,1054 & 2.272 \\
+  & Full   & 100  & 76,70 & 0,4514 & 87,71 & 0,1643 & 92,37 & 92,24 & 0,0526 & 82,94 & 0,1328 & 3.291 \\
+\midrule
+\multirow{3}{*}{DINOv2 (6,63)}
+  & Linear & 0,03 & \textbf{91,63} & 0,0974 & \textbf{93,40} & 0,0934 & 95,15 & 95,11 & 0,0760 & \textbf{88,12} & 0,1135 & 785 \\
+  & LoRA   & 0,55 & 90,35 & 0,1583 & 93,16 & 0,1116 & \textbf{95,50} & \textbf{95,45} & 0,0810 & 87,29 & 0,1331 & 2.800 \\
+  & Full   & 100  & 80,78 & 0,2647 & 90,57 & 0,1724 & 95,26 & 95,18 & 0,0932 & 83,25 & 0,1429 & 4.205 \\
+\midrule
+\multirow{3}{*}{CLIP (\textbf{6,55})}
+  & Linear & 0,03 & 80,54 & 0,1136 & 88,12 & 0,1310 & 91,17 & 91,14 & 0,0898 & 65,96 & 0,1062 & 697 \\
+  & LoRA   & 0,55 & 86,32 & 0,1667 & 89,48 & \textbf{0,0843} & 93,89 & 93,83 & 0,0626 & 77,06 & \textbf{0,0844} & 2.276 \\
+  & Full   & 100  & 75,42 & 0,4940 & 89,34 & 0,1758 & 93,27 & 93,20 & \textbf{0,0516} & 76,07 & 0,1064 & 3.310 \\
+\midrule
+\multirow{3}{*}{ConvNeXt (8,29)}
+  & Linear & 0,10 & 90,84 & 0,2001 & 92,89 & 0,0925 & 93,27 & 93,20 & 0,0640 & 86,84 & 0,1972 & \textbf{696} \\
+  & LoRA   & 3,76 & 90,16 & 0,4391 & 92,40 & 0,1393 & 93,21 & 93,16 & 0,0659 & 84,28 & 0,1515 & 2.246 \\
+  & Full   & 100  & 62,41 & 0,5675 & 86,67 & 0,6450 & 93,32 & 93,24 & 0,0966 & 80,94 & 0,2613 & 2.316 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{enumerate}
+    \item \textbf{Az Veride (\%10 ve \%25) Full Fine-Tuning Düşüşü:} Eğitim verisi \%10'a (294 görüntü) indirildiğinde Full Fine-Tuning tüm modellerde düşük doğruluk ve yüksek kalibrasyon hatası üretmiştir (ConvNeXt Full \%62,41, ECE 0,5675; Linear \%90,84). DINOv2 Linear \%91,63 doğruluk ve 0,0974 ECE ile en güçlü az veri başarımını sağlamıştır. \%25 veride (736 görüntü) Full Fine-Tuning yükselse de tüm modellerde Linear ve LoRA gerisinde kalmış (ConvNeXt Full \%86,67 ve 0,6450 ECE iken Linear \%92,89), tepe skoru yine DINOv2 Linear (\%93,40) ve LoRA (\%93,16) vermiştir.
+
+    \item \textbf{Tam Veride (\%100) LoRA ve Full Karşılaştırması:} \%100 veride LoRA, parametrelerin yalnızca \%0,29--\%0,55'ini güncelleyerek ve \%30--\%35 daha az VRAM kullanarak ViT-Sup (+1,12 puan) ve CLIP (+0,62 puan) modellerinde Full Fine-Tuning üzerine çıkmış; DINOv2 (\%95,50 vs. \%95,26, binom standart hatası $\text{SE} \approx 0{,}36$ puan) ve ConvNeXt (\%93,21 vs. \%93,32) modellerinde ise istatistiksel hata marjı içinde eşdeğer doğruluk üretmiştir.
+    \item \textbf{Verimlilik ve Başarım Dengesi:} Şekil~\ref{fig:pareto} üzerinde logaritmik yatay eksen eğitilebilir parametre oranını, dikey eksen \%100 test doğruluğunu ve kabarcık boyutu tepe VRAM kullanımını göstermektedir. DINOv2 Linear ve LoRA sol üst verimli bölgede yer almaktadır.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig6_efficiency_pareto.pdf}
+\caption{\%100 veride eğitilebilir parametre oranı (\%, logaritmik yatay eksen), test doğruluğu (\%, dikey eksen) ve tepe VRAM (kabarcık boyutu) dengesi.}
+\label{fig:pareto}
+\end{figure}
+
+\subsection{Güven Kalibrasyonu, Bozulma Dayanıklılığı ve Hata Analizi}
+Şekil~\ref{fig:rel} \%100 veride LoRA modellerinin 15 aralıklı güvenilirlik diyagramlarını, Şekil~\ref{fig:strat_mca} ise üç uyarlama stratejisinin ortalama bozulma doğruluğunu (sol panel) ve \%10 az verili rejimdeki aşırı özgüven sıçramasını (sağ panel) doğrudan karşılaştırmaktadır. Şekil~\ref{fig:strat_mca} sağ panelde görüldüğü üzere \%10 veride Full Fine-Tuning (kırmızı çubuklar) tüm modellerde 0,26--0,57 ECE aralığına fırlarken Linear Probing (mavi çubuklar) 0,10--0,20 bandında kalmıştır.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_reliability_diagrams.pdf}
+\caption{\%100 veride LoRA ile eğitilen dört modelin 15 aralıklı (15-bin) güvenilirlik diyagramları. Kırmızı taralı alanlar aşırı özgüven bölgelerini göstermektedir.}
+\label{fig:rel}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig9_strategy_mca_ece.pdf}
+\caption{Üç uyarlama stratejisinin (mavi: Linear, yeşil: LoRA, kırmızı: Full FT) dört model genelinde ortalama bozulma doğruluğu mCA (sol) ve \%10 az verili rejimdeki test ECE hatası (sağ) karşılaştırması.}
+\label{fig:strat_mca}
+\end{figure}
+
+Şekil~\ref{fig:strat_mca} (sol panel) ve Şekil~\ref{fig:corr} bozulma dayanıklılığına ilişkin üç bulguyu ortaya koymaktadır:
+\begin{itemize}
+    \item \textbf{Özellik Bozulması (Feature Distortion):} Kumar ve ark. \cite{kumar2022finetuning} bulgularıyla uyumlu biçimde Full Fine-Tuning, LoRA ile kıyaslandığında dört modelin tamamında mCA değerini düşürmüştür (CLIP $-0{,}99$, ViT-Sup $-2{,}53$, ConvNeXt $-3{,}34$, DINOv2 $-4{,}04$ puan). Linear Probing referans alındığında ise DINOv2 ($-4{,}87$) ve ConvNeXt ($-5{,}90$) modellerinde belirgin kayıp oluşurken, CLIP modelinde dondurulmuş görsel özelliklerin tek başına yetersiz kalması (\%65,96) nedeniyle LoRA (+11,10 puan) ve Full FT (+10,11 puan) daha yüksek mCA sağlamıştır.
+    \item \textbf{Bozulma Türüne Göre Duyarlılık:} Yüksek frekanslı dokuyu silen \textit{Gaussian Blur} panelinde DINOv2 (\%92,58) ve ViT-Sup (\%87,57), yerel dokuya bağımlı ConvNeXt'i (\%79,47) açık farkla geçmiştir \cite{naseer2021intriguing}. \textit{Gaussian Noise} altında ViT-Sup (\%83,63) ve ConvNeXt (\%83,30) dirençli kalırken CLIP (\%69,28) düşmüştür. \textit{Patch Occlusion} panelinde DINOv2 (\%82,54) ve ConvNeXt (\%81,81) önde yer almış, \textit{Low Contrast} altında tüm modeller \%92,1--\%95,0 başarımını korumuştur.
+    \item \textbf{Bozulma Altında Kalibrasyon ve Hata Analizi:} Bozulmuş görüntülerde ConvNeXt Full 0,2613 ECE ile aşırı özgüvenli yanlış kararlar verirken Multimodal CLIP LoRA 0,0844 ECE ile en iyi kalibrasyonu sağlamıştır. DINOv2 LoRA modelinin 3.669 test görüntüsündeki 165 hatasının \%46,7'si morfolojik olarak çok yakın üç ırk çiftinde yoğunlaşmıştır: \textit{American Pit Bull Terrier}--\textit{Staffordshire Bull Terrier} (36 hata), \textit{Birman}--\textit{Ragdoll} (25 hata) ve \textit{Bengal}--\textit{Egyptian Mau} (16 hata).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_corruption_robustness.pdf}
+\caption{Dört sentetik bozulma panelinde (Gaussian Noise, Gaussian Blur, Low Contrast ve Patch Occlusion) şiddet 0'dan (temiz) 3'e artarken (yatay eksen) LoRA modellerinin test doğruluğu (\%, dikey eksen) değişimi.}
+\label{fig:corr}
+\end{figure}
+
+\subsection{Split Oranı (80/20, 75/25, 70/30) ve 5/10-Fold CV Analizi}
+Oxford-IIIT Pet veri kümesinin 3.669 görüntülük resmi test kümesi sabit tutularak 3.680 görüntülük eğitim havuzu 80/20, 75/25 ve 70/30 Train/Validation oranlarında bölünmüş ve tüm modeller aynı test kümesi üzerinde karşılaştırılmıştır. Şekil~\ref{fig:split}, her üç bölmede DINOv2'nin birinci kaldığını (\%95,50 / \%95,09 / \%95,09) ve tüm modellerde ECE değerinin 0,055--0,081 bandında korunduğunu göstermektedir.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig7_split_sensitivity.pdf}
+\caption{Sabit resmi test kümesi (3.669 görüntü) üzerinde 80/20, 75/25 ve 70/30 Train/Validation bölme oranlarına göre dört modelin test Top-1 doğruluğu (sol) ve kalibrasyon hatası ECE (sağ) değişimi.}
+\label{fig:split}
+\end{figure}
+
+Sabit optimal LoRA ayarlarıyla yürütülen 5-fold ve 10-fold Stratified Cross-Validation sonuçları Tablo~\ref{tab:cv} ve Şekil~\ref{fig:cv} üzerinde verilmiştir. Örtüşen eğitim kümeleri için Nadeau--Bengio \cite{nadeau2003inference} ve çoklu karşılaştırma için Holm--Bonferroni \cite{holm1979simple} düzeltmeleri birlikte uygulandığında, 5-fold CV'de DINOv2 üstünlüğü her üç referans modele karşı istatistiksel olarak anlamlı kalmıştır: CLIP için $p_{\text{NB-Holm}} = 0{,}0047$, ViT-Sup için $p_{\text{NB-Holm}} = 0{,}0283$ ve ConvNeXt için $p_{\text{NB-Holm}} = 0{,}0408$. 10-fold CV'de ise doğrulama katı küçüldüğü ($\sim$368 örnek) ve katlar arası standart sapma 2--5 kat arttığı için CLIP ($p_{\text{NB-Holm}} = 0{,}0021$) ve ViT-Sup ($p_{\text{NB-Holm}} = 0{,}0250$) farkları anlamlı kalırken ConvNeXt farkı ($p_{\text{NB-Holm}} = 0{,}0816$, düzeltmesiz $p_{\text{Holm}} = 0{,}0191$) marjinal düzeye gerilemiş ve toplam süre iki katına çıkmıştır (37,8~dk $\rightarrow$ 67,6~dk). Bu bulgu, orta ölçekli veri kümelerinde 5-fold CV'nin hem istatistiksel güç hem hesaplama maliyeti açısından 10-fold CV'ye göre daha dengeli olduğunu göstermektedir.
+
+\begin{table}[H]
+\centering
+\caption{5-Fold ve 10-Fold Stratified CV Sonuçları ($\mu \pm \sigma$ ve Toplam Süre)}
+\label{tab:cv}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{5F Acc (\%)} & \textbf{5F ECE} & \textbf{10F Acc (\%)} & \textbf{Süre (dk)} \\
+\midrule
+DINOv2 (SSL)    & \textbf{96,90 $\pm$ 0,38} & 0,0829 & \textbf{97,20 $\pm$ 1,02} & 15,4 / 21,7 \\
+ConvNeXt-Tiny   & 96,17 $\pm$ 0,41 & 0,0782 & 96,33 $\pm$ 0,52 & 6,4 / 12,1 \\
+ViT-B/16 (Sup.) & 95,27 $\pm$ 0,63 & 0,0668 & 95,30 $\pm$ 1,09 & 7,5 / 16,2 \\
+CLIP (Multim.)  & 94,62 $\pm$ 0,21 & \textbf{0,0650} & 95,03 $\pm$ 0,99 & 8,6 / 17,6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig8_cv_5_vs_10_fold.pdf}
+\caption{5-fold (açık mavi) ve 10-fold (koyu mavi) Cross-Validation analizinde doğruluk ortalaması ile $\pm 1$ standart sapma hata çubukları (sol) ve toplam eğitim süreleri (sağ, dakika).}
+\label{fig:cv}
+\end{figure}
+
+\section{Tartışma, Kısıtlar ve Sonuç}
+Bu çalışma, pratikte yaygın kullanılan pre-trained ViT ve CNN modellerinde uyarlama stratejisi seçiminin doğruluk, kalibrasyon ve bozulma dayanıklılığını farklı yönlerde etkilediğini göstermiştir. DINOv2 tüm veri oranlarında en yüksek doğruluğu üretmiş, LoRA ise parametrelerin \%1'inden azını güncelleyerek Full Fine-Tuning kaynaklı dağılım dışı özellik bozulmasını \cite{kumar2022finetuning} ve VRAM maliyetini belirgin biçimde azaltmıştır. Bozulma altında güvenilir olasılık tahmini gerektiğinde ise Multimodal CLIP + LoRA en düşük ECE (0,0844) değerini sağlamıştır.
+
+Sonuçlar yorumlanırken beş metodolojik kısıt dikkate alınmalıdır: (1) \textit{Ön eğitim veri ölçeği karıştırıcısı:} İncelenen açık ağırlıklı modeller yalnızca pre-training paradigmasıyla değil veri büyüklüğüyle de (1,3M, 142M ve 400M) ayrıştığından bulgular saf paradigma etkisini değil, hazır vakıf modellerinin birleşik pratik davranışını yansıtmaktadır. (2) \textit{Arama bütçesi ve sınır değerler:} Hiperparametre araması LoRA üzerinde daha geniş tutulmuş, bazı optimal öğrenme oranları arama aralığının sınırında ($10^{-5}$ veya $10^{-3}$) yer almış ve \%50 veride seçilen ayarlar \%10 rejimine aktarılmıştır; az veriye özgü daha sıkı düzenlileştirme Full Fine-Tuning kaybını kısmen azaltabilir. (3) \textit{Dış CV seçilim iyimserliği:} Çapraz doğrulama \texttt{trainval} alt kümesinde seçilen sabit hiperparametrelerle ve kat içi en iyi epoch seçimiyle yürütüldüğünden test kümesine kıyasla $\approx$1,5 puan iyimserdir. (4) \textit{Tek veri kümesi ve tek seed:} Deneyler doğal görüntülü tek bir veri kümesinde ve az verili rejimde sabit \texttt{seed=42} ile yapılmıştır. (5) \textit{Kapasite farkı:} VRAM sınırı nedeniyle CNN referansı olarak eş gecikmeli ConvNeXt-Tiny kullanılmıştır. Gelecek çalışmalarda çoklu tohumlu nested CV, McNemar testi, Temperature Scaling ve tıbbi görüntüleme veri kümeleri incelenecektir.
+
+\FloatBarrier
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
+
+
+
