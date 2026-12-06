@@ -9,6 +9,7 @@
 [![Dataset](https://img.shields.io/badge/Dataset-Oxford--IIIT%20Pet%20(37%20Classes)-2ca02c)](https://www.robots.ox.ac.uk/~vgg/data/pets/)
 [![Paper](https://img.shields.io/badge/Bildiri-IEEEtran%20PDF-b31b1b?logo=adobeacrobatreader&logoColor=white)](paper/main.pdf)
 [![Notebook](https://img.shields.io/badge/Deneyler-Jupyter%20Notebook-F37626?logo=jupyter&logoColor=white)](deneyler.ipynb)
+[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red)](LICENSE)
 
 **Bedirhan Örseloğlu**  
 Karadeniz Teknik Üniversitesi · Fen Bilimleri Enstitüsü · Yapay Zeka ve Veri Mühendisliği Anabilim Dalı  
@@ -154,3 +155,11 @@ pip install -r requirements.txt
   url          = {https://github.com/bedirhanorseloglu/Pre-trained-ViT-Paradigma-Olcek-ve-Fine-tuning-Analizi}
 }
 ```
+
+---
+
+## Lisans ve Telif Hakkı
+
+**Copyright © 2026 Bedirhan Örseloğlu — Tüm Hakları Saklıdır (*All Rights Reserved*).**
+
+Bu depoda yer alan kodlar, deney çıktıları, grafikler ve bildiri metni yazarın açık yazılı izni olmaksızın kopyalanamaz, değiştirilemez, dağıtılamaz veya kullanılamaz. Ayrıntılar için [LICENSE](LICENSE) dosyasına bakınız.
