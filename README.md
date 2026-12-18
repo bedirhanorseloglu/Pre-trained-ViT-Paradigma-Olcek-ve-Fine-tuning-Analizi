@@ -1,165 +1,166 @@
 <div align="center">
 
-# Pre-trained Vision Transformer Modellerinde Paradigma/Ölçek ve Fine-tuning Stratejisinin Doğruluk, Kalibrasyon ve Bozulma Dayanıklılığına Etkisi
+# Ön Eğitimli Görüntü Modellerini Hedef Göreve Uyarlamak
 
-### *Impact of Pre-training Regime and Fine-tuning Strategy on Accuracy, Calibration, and Corruption Robustness in Vision Transformers*
+### Doğruluk, kalibrasyon, bozulma dayanıklılığı ve hesaplama maliyeti karşılaştırması
+
+**Dört model. Üç Fine-tuning stratejisi. Üç veri rejimi.**  
+Vision Transformer (ViT) modellerinin farklı pre-training paradigmaları ve veri ölçekleri altında nasıl davrandığını Oxford-IIIT Pet üzerinde inceliyoruz.
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.11%20%7C%20bfloat16-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![timm](https://img.shields.io/badge/timm-1.0.31-blue)](https://huggingface.co/docs/timm)
-[![Dataset](https://img.shields.io/badge/Dataset-Oxford--IIIT%20Pet%20(37%20Classes)-2ca02c)](https://www.robots.ox.ac.uk/~vgg/data/pets/)
-[![Paper](https://img.shields.io/badge/Bildiri-IEEEtran%20PDF-b31b1b?logo=adobeacrobatreader&logoColor=white)](paper/main.pdf)
-[![Notebook](https://img.shields.io/badge/Deneyler-Jupyter%20Notebook-F37626?logo=jupyter&logoColor=white)](deneyler.ipynb)
-[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red)](LICENSE)
+[![Dataset](https://img.shields.io/badge/Oxford--IIIT%20Pet-37%20classes-2ea44f)](https://www.robots.ox.ac.uk/~vgg/data/pets/)
+[![Paper](https://img.shields.io/badge/Research%20paper-PDF-b31b1b?logo=adobeacrobatreader&logoColor=white)](paper/main.pdf)
+[![Notebook](https://img.shields.io/badge/Experiments-Jupyter-F37626?logo=jupyter&logoColor=white)](deneyler.ipynb)
+
+[📄 Bildiriyi oku](paper/main.pdf) · [📓 Deney defterini incele](deneyler.ipynb) · [📊 Sonuç tablolarına git](outputs/tables/) · [📦 Overleaf paketini indir](bildiri_overleaf.zip)
 
 **Bedirhan Örseloğlu**  
-Karadeniz Teknik Üniversitesi · Fen Bilimleri Enstitüsü · Yapay Zeka ve Veri Mühendisliği Anabilim Dalı  
-[`orseloglubedirhan@gmail.com`](mailto:orseloglubedirhan@gmail.com)
-
-[📄 Bildiri (PDF)](paper/main.pdf) · [📓 Deney Defteri (`deneyler.ipynb`)](deneyler.ipynb) · [📦 Overleaf Paketi (`bildiri_overleaf.zip`)](bildiri_overleaf.zip) · [📊 Ham Sonuç Tabloları](outputs/tables/)
+Karadeniz Teknik Üniversitesi · Fen Bilimleri Enstitüsü · Yapay Zeka ve Veri Mühendisliği Anabilim Dalı
 
 </div>
 
 ---
 
-## Çalışmanın Amacı
+## Araştırma sorusu
 
-Vision Transformer (ViT) mimarileri bilgisayarlı görüde standart hale gelmiştir ancak sahadaki başarımı yalnızca mimari değil, seçilen pre-trained modelin eğitim rejimi (**paradigma ve ön eğitim veri ölçeği**) ile hedef göreve uyarlama stratejisi (**Linear Probing**, **LoRA**, **Full Fine-Tuning**) belirler.
+Bir görüntü modelinin hedef görevdeki başarısını neler belirliyor? Bu çalışmada aynı ViT-Base ölçeğindeki **Supervised ViT-B/16**, **Self-Supervised DINOv2 ViT-B/14** ve **Multimodal CLIP ViT-B/16** modellerini modern CNN referansı **ConvNeXt-Tiny** ile karşılaştırıyoruz.
 
-Bu çalışma, aynı `ViT-Base` backbone yapısını paylaşan üç yaygın açık ağırlıklı model ile eş çıkarım gecikmesi bandındaki modern bir CNN referansını **Oxford-IIIT Pet (37 sınıf)** veri kümesi üzerinde tek bir veri sızıntısız protokolde kıyaslar:
+Modelleri **Linear Probing**, **LoRA** ve **Full Fine-Tuning** ile uyarlıyor; eğitimin yalnızca **%10, %25 veya %100**'ünde kullanılabildiği senaryoları değerlendiriyoruz. Ölçüm seti Top-1 Accuracy ve Macro-F1'in yanında calibration, corruption robustness, inference latency, VRAM kullanımı ve stratified cross-validation sonuçlarını kapsıyor.
 
-| Model | Pre-training Rejimi | Ön Eğitim Verisi | `timm` Model Kodu | Parametre | Medyan Gecikme (`bfloat16`) |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| **ViT-B/16 (Supervised)** | Etiketli (Supervised) | ImageNet-1k (1,3M) | `vit_base_patch16_224.augreg_in1k` | ~86M | 7,39 ms |
-| **DINOv2 ViT-B/14 (SSL)** | Self-Supervised (SSL) | LVD-142M (142M) | `vit_base_patch14_dinov2.lvd142m` | ~86M | 6,63 ms |
-| **CLIP ViT-B/16 (Multimodal)** | Görüntü–Metin Contrastive | WIT-400M (400M) | `vit_base_patch16_clip_224.openai` | ~86M | **6,55 ms** |
-| **ConvNeXt-Tiny (CNN)** | Etiketli Modern CNN | ImageNet-1k (1,3M) | `convnext_tiny.fb_in1k` | ~28,9M | 8,29 ms |
+## Deney tasarımı
 
----
+| Model | Pre-training paradigması | Pre-training verisi | Parametre | Medyan gecikme* |
+| :--- | :--- | :--- | ---: | ---: |
+| **ViT-B/16** | Supervised | ImageNet-1k · 1,3M | ~86M | 7,39 ms |
+| **DINOv2 ViT-B/14** | Self-Supervised | LVD-142M · 142M | ~86M | 6,63 ms |
+| **CLIP ViT-B/16** | Multimodal contrastive | WIT-400M · 400M | ~86M | **6,55 ms** |
+| **ConvNeXt-Tiny** | Supervised CNN | ImageNet-1k · 1,3M | ~28,9M | 8,29 ms |
 
-## Temel Bulgular
+<sub>* RTX 5060 üzerinde `bfloat16` ile ölçülen temiz görüntü çıkarım gecikmesi.</sub>
 
-1. **Az Veride (%10, 294 görüntü) Full Fine-Tuning Düşüşü ve Aşırı Özgüven:**  
-   Full Fine-Tuning tüm modellerde doğruluk kaybına ve yüksek kalibrasyon hatasına yol açmıştır (`ConvNeXt Full`: **%62,41** doğruluk, **0,5675 ECE**; `CLIP Full`: **%75,42**, **0,4940 ECE**). Buna karşın `DINOv2 Linear` (**%91,63**, **0,0974 ECE**) ve `DINOv2 LoRA` (**%90,35**) yüksek genelleme sağlamıştır.
-2. **Tam Veride (%100) Parametre ve Bellek Verimliliği:**  
-   LoRA, ağırlıkların yalnızca **%0,29–%0,55**'ini güncelleyerek ve **%30–%35 daha az VRAM** tüketerek `ViT-Sup` (**+1,12 puan**) ve `CLIP` (**+0,62 puan**) modellerinde Full Fine-Tuning üzerine çıkmış, `DINOv2` modelinde eşdeğer tepe doğruluk (**%95,50** vs. **%95,26**) üretmiştir.
-3. **Bozulma Altında Özellik Bozulması (*Feature Distortion*) ve Kalibrasyon:**  
-   Dört sentetik bozulma (`Gaussian Noise`, `Gaussian Blur`, `Low Contrast`, `Patch Occlusion`) altında Full Fine-Tuning, LoRA'ya kıyasla dört modelin tamamında ortalama doğruluğu (`mCA`) **1,0–4,0 puan** düşürmüştür. Bozulmuş görüntülerde en güvenilir olasılık tahminini **Multimodal CLIP + LoRA** (**0,0844 ECE**) korumuştur.
-4. **İstatistiksel Doğrulama (Nadeau–Bengio & Holm–Bonferroni):**  
-   Örtüşen eğitim kümeleri yanlılığını düzelten Nadeau–Bengio t-testi ve Holm–Bonferroni çoklu test düzeltmesi uygulandığında, 5-fold Stratified Cross-Validation analizinde `DINOv2` üstünlüğü üç referans modelin tamamına karşı istatistiksel olarak anlamlı kalmıştır ($p_{\text{NB-Holm}} \le 0{,}0408$).
+Oxford-IIIT Pet'in **3.680 görüntülük eğitim havuzu**, sınıf dengesi korunarak Train ve Validation kümelerine ayrıldı. Resmî **3.669 görüntülük test kümesi** model seçimi sırasında kullanılmadı. Hiperparametre seçimi iki aşamalı doğrulama aramasıyla yapıldı; ana deneyler sabit `seed=42` ile yürütüldü.
 
----
+## Öne çıkan sonuçlar
 
-## Öne Çıkan Görseller
+| Koşul | Sonuç |
+| :--- | :--- |
+| **Az veri · %10** | DINOv2 + Linear Probing: **%91,63 Accuracy**, **0,0974 ECE** |
+| **Tam veri · %100** | DINOv2 + LoRA: **%95,50 Accuracy**, **%95,45 Macro-F1** |
+| **LoRA ile güncellenen ViT ağırlıkları** | Modele göre parametrelerin yalnızca **%0,29–%0,55'i** |
+| **Bozulmuş görüntülerde calibration** | En düşük corruption ECE: **CLIP + LoRA · 0,0844** |
+| **5-fold cross-validation** | DINOv2 + LoRA: **%96,90 ± 0,38 Accuracy** |
 
-### Veri Verimliliği (%10, %25, %100)
+Az veride Full Fine-Tuning her modelde daha düşük doğruluk ve daha yüksek calibration error üretti. Tam veri rejiminde LoRA, ViT-Sup ve CLIP'te Full Fine-Tuning'i sırasıyla **1,12** ve **0,62 yüzde puan** geçti; DINOv2'de **0,24 puan** daha yüksek sonuç verdi. Full Fine-Tuning'e kıyasla LoRA deneylerinde tepe VRAM kullanımı **%30–%35 daha düşüktü**.
+
+Sentetik Gaussian Noise, Gaussian Blur, Low Contrast ve Patch Occlusion testlerinde DINOv2 genel olarak dayanıklılığını korudu. Dört modelin tamamında Full Fine-Tuning'in mean Corruption Accuracy (mCA) değeri LoRA'dan **1,0–4,0 puan** düşük ölçüldü. 5-fold analizinde DINOv2'nin üstünlüğü üç referans modele karşı Nadeau–Bengio ve Holm–Bonferroni düzeltmelerinden sonra da anlamlı kaldı (`p ≤ 0,0408`).
+
+## Sonuçları gör
+
+### Veri miktarı ve Fine-tuning stratejisi
+
+Eğitim verisi azaldıkça stratejilerin performansı nasıl değişiyor? Grafik, Linear Probing, LoRA ve Full Fine-Tuning sonuçlarını üç veri oranında yan yana gösteriyor.
+
 <p align="center">
-  <img src="outputs/figures/fig3_data_efficiency.png" alt="Veri Verimliliği Eğrileri" width="90%">
+  <img src="outputs/figures/fig3_data_efficiency.png" alt="Dört model için veri miktarı ve Fine-tuning stratejisine göre test doğruluğu" width="100%">
 </p>
 
-### Stratejiye Göre Bozulma Doğruluğu (mCA) ve %10 Az Veride Kalibrasyon Hatası (ECE)
+### Bozulma dayanıklılığı ve az veride calibration
+
+Sol: dört sentetik bozulma şiddetinde mCA. Sağ: %10 veri rejiminde Expected Calibration Error (ECE). Düşük ECE, modelin güven skorlarının doğrulukla daha iyi örtüştüğünü gösterir.
+
 <p align="center">
-  <img src="outputs/figures/fig9_strategy_mca_ece.png" alt="Stratejiye Göre mCA ve %10 ECE" width="85%">
+  <img src="outputs/figures/fig9_strategy_mca_ece.png" alt="Fine-tuning stratejilerine göre corruption accuracy ve yüzde 10 veri rejiminde calibration error" width="100%">
 </p>
 
-### Dört Sentetik Bozulma Altında Dayanıklılık (LoRA)
+### Corruption altında model davranışı
+
+Her panel farklı bir bozulma türünü gösteriyor. Yatay eksende bozulma şiddeti arttıkça test doğruluğunun nasıl değiştiğini izleyebilirsiniz.
+
 <p align="center">
-  <img src="outputs/figures/fig5_corruption_robustness.png" alt="Bozulma Dayanıklılığı" width="80%">
+  <img src="outputs/figures/fig5_corruption_robustness.png" alt="Gaussian Noise, Gaussian Blur, Low Contrast ve Patch Occlusion altında model doğruluğu" width="100%">
 </p>
 
----
+### Başarım ve kaynak kullanımı
 
-## Gizli Test Kümesi Sonuç Özeti
+Nokta şekli Fine-tuning stratejisini, renk model ailesini ve nokta boyutu tepe VRAM kullanımını gösteriyor. X ekseni eğitilebilir parametre oranını log ölçekte veriyor.
 
-Tüm ana test sonuçları Oxford-IIIT Pet resmi test kümesi (**3.669 görüntü**) üzerinde ölçülmüştür.
+<p align="center">
+  <img src="outputs/figures/fig6_efficiency_pareto.png" alt="Test doğruluğu, eğitilebilir parametre oranı ve tepe VRAM arasındaki ilişki" width="100%">
+</p>
 
-| Model | Strateji | Eğitilebilir (%) | %10 Acc (%) | %10 ECE | %25 Acc (%) | %100 Acc (%) | %100 F1 (%) | %100 ECE | mCA (%) | Bozulma ECE | Tepe VRAM (MB) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **ViT-Sup** | Linear | 0,03 | 84,63 | **0,0959** | 88,53 | 91,99 | 91,94 | 0,0805 | 82,82 | 0,1141 | 697 |
-| **ViT-Sup** | LoRA | 0,29 | 87,11 | 0,1834 | 91,93 | 93,49 | 93,43 | 0,0552 | 85,47 | 0,1054 | 2.272 |
-| **ViT-Sup** | Full | 100 | 76,70 | 0,4514 | 87,71 | 92,37 | 92,24 | 0,0526 | 82,94 | 0,1328 | 3.291 |
-| **DINOv2** | Linear | 0,03 | **91,63** | 0,0974 | **93,40** | 95,15 | 95,11 | 0,0760 | **88,12** | 0,1135 | 785 |
-| **DINOv2** | LoRA | 0,55 | 90,35 | 0,1583 | 93,16 | **95,50** | **95,45** | 0,0810 | 87,29 | 0,1331 | 2.800 |
-| **DINOv2** | Full | 100 | 80,78 | 0,2647 | 90,57 | 95,26 | 95,18 | 0,0932 | 83,25 | 0,1429 | 4.205 |
-| **CLIP** | Linear | 0,03 | 80,54 | 0,1136 | 88,12 | 91,17 | 91,14 | 0,0898 | 65,96 | 0,1062 | 697 |
-| **CLIP** | LoRA | 0,55 | 86,32 | 0,1667 | 89,48 | 93,89 | 93,83 | 0,0626 | 77,06 | **0,0844** | 2.276 |
-| **CLIP** | Full | 100 | 75,42 | 0,4940 | 89,34 | 93,27 | 93,20 | **0,0516** | 76,07 | 0,1064 | 3.310 |
-| **ConvNeXt** | Linear | 0,10 | 90,84 | 0,2001 | 92,89 | 93,27 | 93,20 | 0,0640 | 86,84 | 0,1972 | **696** |
-| **ConvNeXt** | LoRA | 3,76 | 90,16 | 0,4391 | 92,40 | 93,21 | 93,16 | 0,0659 | 84,28 | 0,1515 | 2.246 |
-| **ConvNeXt** | Full | 100 | 62,41 | 0,5675 | 86,67 | 93,32 | 93,24 | 0,0966 | 80,94 | 0,2613 | 2.316 |
+<details>
+<summary>Diğer grafikler: calibration, hyperparameter araması ve cross-validation</summary>
 
-### 5-Fold vs. 10-Fold Stratified Cross-Validation (LoRA)
+#### Reliability diagrams
 
-| Model | 5-Fold Acc (%) | 5-Fold ECE | 10-Fold Acc (%) | Süre (5F / 10F dk) | DINOv2 Karşı $p_{\text{NB-Holm}}$ (5F) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **DINOv2 (SSL)** | **96,90 ± 0,38** | 0,0829 | **97,20 ± 1,02** | 15,4 / 21,7 | — |
-| **ConvNeXt-Tiny** | 96,17 ± 0,41 | 0,0782 | 96,33 ± 0,52 | 6,4 / 12,1 | `0,0408` |
-| **ViT-B/16 (Sup.)** | 95,27 ± 0,63 | 0,0668 | 95,30 ± 1,09 | 7,5 / 16,2 | `0,0283` |
-| **CLIP (Multim.)** | 94,62 ± 0,21 | **0,0650** | 95,03 ± 0,99 | 8,6 / 17,6 | `0,0047` |
+<p align="center">
+  <img src="outputs/figures/fig4_reliability_diagrams.png" alt="Modellerin güven skorları ve gözlenen doğruluk arasındaki ilişki" width="100%">
+</p>
 
----
+#### 5-fold ve 10-fold sonuçları
 
-## Depo Yapısı
+<p align="center">
+  <img src="outputs/figures/fig8_cv_5_vs_10_fold.png" alt="Modellerin 5-fold ve 10-fold cross-validation doğrulukları" width="100%">
+</p>
 
-```text
-.
-├── deneyler.ipynb                     # Tüm deneyleri, istatistiksel testleri ve grafikleri üreten modüler notebook
-├── paper/
-│   ├── main.tex                       # IEEEtran iki sütunlu LaTeX bildiri kaynağı
-│   ├── references.bib                 # 21 doğrulanmış akademik kaynak (BibTeX)
-│   ├── main.pdf                       # Derlenmiş 7 sayfalık bildiri PDF'i
-│   └── figures/                       # 9 vektörel PDF şekil (fig1..fig9)
-├── outputs/
-│   ├── tables/                        # Tüm deney CSV ve JSON çıktıları (Grid Search, ana deneyler, bozulma, CV, t-testi)
-│   └── figures/                       # Yüksek çözünürlüklü (300 DPI) PNG ve vektörel PDF grafikler
-├── bildiri_overleaf.zip               # Overleaf'e doğrudan yüklenebilir kaynak paketi
-├── PROJE_OZETI_VE_YOL_HARITASI.md     # Deney protokolü ve proje özeti
-└── requirements.txt                   # Python bağımlılıkları
-```
+#### Hyperparameter araması
 
----
+<p align="center">
+  <img src="outputs/figures/fig1_grid_search_heatmaps.png" alt="İki aşamalı hyperparameter arama sonuçları" width="100%">
+</p>
 
-## Kurulum ve Yeniden Üretilebilirlik
+</details>
 
-### 1. Ortam Kurulumu
+## Deneyleri yeniden üret
+
+### Kurulum
+
 ```bash
 git clone https://github.com/bedirhanorseloglu/Pre-trained-ViT-Paradigma-Olcek-ve-Fine-tuning-Analizi.git
 cd Pre-trained-ViT-Paradigma-Olcek-ve-Fine-tuning-Analizi
 
 python -m venv .venv
-# Windows PowerShell:
+# Windows PowerShell
 .\.venv\Scripts\Activate.ps1
-# Linux / macOS:
-# source .venv/bin/activate
-
 pip install -r requirements.txt
 ```
 
-### 2. Deneyleri ve Grafikleri Çalıştırma
-`deneyler.ipynb` dosyasını Jupyter üzerinden açıp sırayla çalıştırabilirsiniz:
-- **Hızlı doğrulama modu:** `outputs/tables/` içindeki önceden hesaplanmış CSV/JSON sonuçları mevcut olduğundan, defter ek GPU eğitimi yapmadan tüm istatistiksel testleri ve `outputs/figures/` grafiklerini saniyeler içinde yeniden üretir.
-- **Sıfırdan GPU eğitimi:** Tüm deneyleri sıfırdan çalıştırmak için `outputs/tables/` içindeki ilgili CSV dosyalarını silmeniz yeterlidir; Oxford-IIIT Pet veri kümesi `torchvision` aracılığıyla otomatik olarak `data/` klasörüne indirilir. (Deneyler RTX 5060 8 GB VRAM üzerinde `bfloat16` ile yürütülmüştür.)
+### Notebook'u çalıştır
 
-### 3. Bildiriyi Overleaf'te Derleme
-`bildiri_overleaf.zip` dosyasını [Overleaf](https://www.overleaf.com/) üzerinde **New Project → Upload Project** seçeneğiyle doğrudan yükleyip `pdfLaTeX` ile hatasız derleyebilirsiniz.
+`deneyler.ipynb` dosyasını Jupyter'de açıp hücreleri sırayla çalıştırın. Depodaki önceden hesaplanmış `outputs/tables/` dosyalarıyla tablolar ve grafikler GPU eğitimi olmadan yeniden üretilebilir. Eğitimi sıfırdan başlatmak için ilgili sonuç tablolarını kaldırıp notebook'u çalıştırın; veri kümesi `torchvision` üzerinden indirilir.
 
----
+Deneyler RTX 5060 8 GB VRAM üzerinde PyTorch `2.11`, `bfloat16` ve batch size `32` ile yürütüldü. GPU eğitimi için uygun bir NVIDIA ortamı gerekir.
 
-## Atıf (BibTeX)
+## Depo içeriği
+
+```text
+.
+├── deneyler.ipynb                  # Deney akışı, analizler ve grafik üretimi
+├── outputs/
+│   ├── figures/                    # PNG ve vektörel PDF grafikler
+│   └── tables/                     # CSV ve JSON sonuçlar
+├── paper/
+│   ├── main.tex                    # IEEEtran LaTeX kaynağı
+│   ├── main.pdf                    # Derlenmiş bildiri
+│   └── figures/                    # Bildiride kullanılan PDF şekiller
+├── bildiri_overleaf.zip            # Overleaf kaynak paketi
+├── PROJE_OZETI_VE_YOL_HARITASI.md  # Deney protokolü ve proje özeti
+└── requirements.txt                # Python bağımlılıkları
+```
+
+## Atıf
 
 ```bibtex
 @misc{orseloglu2026vit,
   author       = {Bedirhan {\"O}rselo{\u{g}}lu},
-  title        = {Pre-trained Vision Transformer Modellerinde Paradigma/{\"O}l{\c{c}}ek ve Fine-tuning Stratejisinin Do{\u{g}}ruluk, Kalibrasyon ve Bozulma Dayan{\i}kl{\i}l{\i}{\u{g}}{\i}na Etkisi},
+  title        = {Adapting Pre-trained Vision Models Across Data Regimes: A Comparison of Accuracy, Calibration, Corruption Robustness, and Computational Cost},
   year         = {2026},
   howpublished = {Karadeniz Teknik {\"U}niversitesi, Fen Bilimleri Enstit{\"u}s{\"u}},
   url          = {https://github.com/bedirhanorseloglu/Pre-trained-ViT-Paradigma-Olcek-ve-Fine-tuning-Analizi}
 }
 ```
 
----
+## Lisans
 
-## Lisans ve Telif Hakkı
-
-**Copyright © 2026 Bedirhan Örseloğlu — Tüm Hakları Saklıdır (*All Rights Reserved*).**
-
-Bu depoda yer alan kodlar, deney çıktıları, grafikler ve bildiri metni yazarın açık yazılı izni olmaksızın kopyalanamaz, değiştirilemez, dağıtılamaz veya kullanılamaz. Ayrıntılar için [LICENSE](LICENSE) dosyasına bakınız.
+**Copyright © 2026 Bedirhan Örseloğlu — Tüm Hakları Saklıdır (*All Rights Reserved*).** Kullanım koşulları için [LICENSE](LICENSE) dosyasına bakın.
